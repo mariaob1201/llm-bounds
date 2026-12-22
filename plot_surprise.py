@@ -3,7 +3,7 @@
 An exponential tail is a straight line on the log scale. Uncertainty comes from
 resampling whole texts, because tokens within a text depend on each other.
 
-Usage: python plot_surprise.py [--data results/surprise/measurements.npz]
+Usage: python plot_surprise.py [--data results/surprise]
 """
 import argparse
 from pathlib import Path
@@ -15,7 +15,7 @@ import numpy as np
 
 TITLES = {"news": "News articles", "reviews": "Movie reviews"}
 HUMAN, EXPECTED, OWN, INK, SOFT = "#f47230", "#257de0", "#00b894", "#191919", "#666666"
-FIT = (6, 14)  # nats; range used to estimate the decay rate
+WINDOWS = [(2, 6), (6, 10), (10, 14), (14, 18)]  # nats; where to estimate the decay rate
 BOOT = 1000
 
 
@@ -29,50 +29,59 @@ def tail_expected(hist):
     return hist[:, ::-1].cumsum(1)[:, ::-1]
 
 
-def rate(tail, t):
-    """Decay rate r of a tail that behaves like exp(-r t), between the FIT limits."""
-    lo, hi = np.searchsorted(t, FIT)
-    return np.log(tail[..., lo] / tail[..., hi]) / (FIT[1] - FIT[0])
+def rates(tail, t):
+    """Decay rate r in each window, for a tail that behaves like exp(-r t) there."""
+    i = np.searchsorted(t, WINDOWS)
+    with np.errstate(divide="ignore"):
+        return np.log(tail[..., i[:, 0]] / tail[..., i[:, 1]]) / (i[:, 1] - i[:, 0]) / (t[1] - t[0])
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default="results/surprise/measurements.npz")
+    parser.add_argument("--data", default="results/surprise")
     args = parser.parse_args()
-    data = np.load(args.data)
-    out = Path(args.data).parent
+    out = Path(args.data)
     rng = np.random.default_rng(0)
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 5), sharey=True)
     for ax, source in zip(axes, TITLES):
-        n_texts, length = data[f"{source}_human_surprise"].shape
-        t = np.arange(data[f"{source}_human_expected"].shape[1]) * float(data["bin"])
+        data = np.load(out / f"{source}.npz")
+        n_texts, length = data[f"human_surprise"].shape
+        t = np.arange(data[f"human_expected"].shape[1]) * float(data["bin"])
         counts = {
-            "human": tail_counts(data[f"{source}_human_surprise"], t),
-            "expected": tail_expected(data[f"{source}_human_expected"].astype(float)),
-            "own": tail_counts(data[f"{source}_model_surprise"], t),
-            "own_expected": tail_expected(data[f"{source}_model_expected"].astype(float)),
+            "human": tail_counts(data[f"human_surprise"], t),
+            "expected": tail_expected(data[f"human_expected"].astype(float)),
+            "own": tail_counts(data[f"model_surprise"], t),
+            "own_expected": tail_expected(data[f"model_expected"].astype(float)),
         }
         pick = rng.integers(n_texts, size=(BOOT, n_texts))
-        tail, band, rates = {}, {}, {}
+        tail, band, boots = {}, {}, {}
         for kind, c in counts.items():
             tail[kind] = c.sum(0) / (n_texts * length)
             boot = np.stack([c[i].sum(0) for i in pick]) / (n_texts * length)
             band[kind] = np.percentile(boot, [2.5, 97.5], axis=0)
-            rates[kind] = (rate(tail[kind], t), *np.percentile(rate(boot, t), [2.5, 97.5]))
+            boots[kind] = boot
 
         print(f"\n{source}: {n_texts} texts, {n_texts * length} tokens per curve")
-        for kind, (r, lo, hi) in rates.items():
-            print(f"  decay rate {kind:13s} {r:.3f}  (95% interval {lo:.3f} to {hi:.3f})")
-        print("     t     human  expected  human/expected       own  own expected")
+        print("  decay rate by range of t (1 = the rate in the proof), with 95% intervals")
+        for kind in counts:
+            lo, hi = np.percentile(rates(boots[kind], t), [2.5, 97.5], axis=0)
+            print(f"  {kind:13s}" + "".join(f"  {w[0]}-{w[1]}: {x:.2f} ({a:.2f}-{b:.2f})"
+                                           for w, x, a, b in zip(WINDOWS, rates(tail[kind], t), lo, hi)))
+        print("     t     human  expected  human/expected (95% interval)       own  own expected")
         for x in (2, 5, 8, 10, 12, 14, 16, 18, 20):
             i = np.searchsorted(t, x)
             ratio = tail["human"][i] / tail["expected"][i]
-            print(f"  {x:4d}  {tail['human'][i]:.2e}  {tail['expected'][i]:.2e}  {ratio:14.2f}  "
+            lo, hi = np.percentile(boots["human"][:, i] / boots["expected"][:, i], [2.5, 97.5])
+            print(f"  {x:4d}  {tail['human'][i]:.2e}  {tail['expected'][i]:.2e}  {ratio:9.2f} ({lo:.2f} to {hi:.2f})  "
                   f"{tail['own'][i]:.2e}  {tail['own_expected'][i]:.2e}   (human tokens {counts['human'][:, i].sum()})")
+        print("  sampling check, own / own expected (should include 1): " + "  ".join(
+            "t={}: {:.2f} ({:.2f}-{:.2f})".format(x, tail["own"][i] / tail["own_expected"][i],
+                *np.percentile(boots["own"][:, i] / boots["own_expected"][:, i], [2.5, 97.5]))
+            for x in (8, 12, 14, 16) for i in [np.searchsorted(t, x)]))
         for kind in ("human", "model"):
-            s = data[f"{source}_{kind}_surprise"]
-            print(f"  {kind}: mean surprise {s.mean():.3f}, expected {data[f'{source}_{kind}_entropy'].mean():.3f}, max {s.max():.1f}")
+            s = data[f"{kind}_surprise"]
+            print(f"  {kind}: mean surprise {s.mean():.3f}, expected {data[f'{kind}_entropy'].mean():.3f}, max {s.max():.1f}")
 
         ax.plot(t, np.minimum(1, int(data["vocab"]) * np.exp(-t)), color=SOFT, lw=1.5, ls="--",
                 label="Proved limit for the model's own text, V·exp(−t)")

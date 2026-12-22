@@ -9,7 +9,7 @@ Each human text is cut into a prompt and a continuation. We measure surprise on
 For "model" and "expected", P(surprise >= t) <= V exp(-t), with V tokens in the
 vocabulary. Nothing guarantees this for "human".
 
-Usage: python surprise_tails.py [--passages 500]
+Usage: python surprise_tails.py [--sources news reviews] [--passages 500]
 """
 import argparse
 import time
@@ -48,12 +48,11 @@ def sample(model, prompts):
     for _ in range(CONT):
         out = model(input_ids=ids, past_key_values=cache, use_cache=True, logits_to_keep=1)
         cache = out.past_key_values
-        # Exact sampling (exponential race). Two uniforms are combined so that very
-        # small values, which decide when a rare token wins, are not rounded away.
-        logits = out.logits[:, -1].float()
-        u = torch.rand_like(logits) + torch.rand_like(logits) * 2.0 ** -24
-        race = -torch.log1p(-u.clamp(1e-37, 1 - 2.0 ** -24))
-        ids = (logits - torch.log(race)).argmax(-1, keepdim=True)
+        # Double precision on the CPU: float32 random numbers on Apple GPUs are too
+        # coarse here and make rare tokens, the ones we care about, too frequent.
+        cumulative = torch.softmax(out.logits[:, -1].float(), -1).cpu().double().cumsum(-1)
+        u = torch.rand(len(cumulative), 1, dtype=torch.float64) * cumulative[:, -1:]
+        ids = torch.searchsorted(cumulative, u, right=True).clamp(max=cumulative.shape[1] - 1).to(prompts.device)
         new.append(ids)
     return torch.cat([prompts, *new], dim=1)
 
@@ -77,7 +76,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     parser.add_argument("--passages", type=int, default=500, help="texts per source")
-    parser.add_argument("--out", default="results/surprise/measurements.npz")
+    parser.add_argument("--sources", nargs="+", choices=SOURCES, default=list(SOURCES))
+    parser.add_argument("--out", default="results/surprise", help="folder; one file per source")
     args = parser.parse_args()
 
     torch.manual_seed(0)
@@ -85,8 +85,9 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32).to(device).eval()
 
-    results = {"vocab": model.config.vocab_size, "bin": BIN}
-    for source in SOURCES:
+    Path(args.out).mkdir(parents=True, exist_ok=True)
+    for source in args.sources:
+        results = {"vocab": model.config.vocab_size, "bin": BIN}
         start = time.time()
         human = human_tokens(tokenizer, source, args.passages).to(device)
         loaded = time.time()
@@ -95,12 +96,11 @@ def main():
         for kind, ids in (("human", human), ("model", own)):
             parts = [measure(model, batch) for batch in ids.split(8)]
             for name, values in zip(("surprise", "entropy", "expected"), zip(*parts)):
-                results[f"{source}_{kind}_{name}"] = np.concatenate(values)
-            print(f"{source} {kind}: mean surprise {results[f'{source}_{kind}_surprise'].mean():.3f}, "
-                  f"mean expected {results[f'{source}_{kind}_entropy'].mean():.3f}")
+                results[f"{kind}_{name}"] = np.concatenate(values)
+            print(f"{source} {kind}: mean surprise {results[f'{kind}_surprise'].mean():.3f}, "
+                  f"mean expected {results[f'{kind}_entropy'].mean():.3f}")
         print(f"  load {loaded - start:.0f}s, sample {sampled - loaded:.0f}s, measure {time.time() - sampled:.0f}s")
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(args.out, **results)
+        np.savez_compressed(Path(args.out) / f"{source}.npz", **results)
 
 
 if __name__ == "__main__":

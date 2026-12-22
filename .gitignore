@@ -1,2 +1,4 @@
 .venv/
 .idea/
+# Local Netlify folder
+.netlify
