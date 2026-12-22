@@ -1,5 +1,8 @@
 # Hallucination through tail bounds
 
+> **Repeating an answer doesn't make it true. Tail bounds tell us how much the repetition is
+> worth.**
+
 *Who wrote the James Bond novel Solo?* A small LLM answers **"Ian Fleming"** and gives that
 answer a 64% probability. The author is William Boyd.
 
@@ -49,6 +52,9 @@ Each term has mean zero given the previous tokens. That is what Freedman's inequ
 
 so wrong answers can only have a larger constant.
 
+The martingale and its exponential tail bound are not new: Radvand et al. (2025) prove them to
+detect LLM-written text. Here we apply them to wrong answers.
+
 ## Theory 2: self-consistency
 
 Following Nowak (2025), ask question *x* several times. Its self-consistency error is the
@@ -57,8 +63,8 @@ chance that an answer differs from the model's most likely one:
 > E(x) = 1 − max p(answer | x)
 
 Estimate it from *n* answers with the observed frequencies, and average over *m* questions.
-Nowak bounds the mean squared error for yes/no questions and suggests a high-probability
-version. Here is one for any number of possible answers. With probability at least 1 − δ,
+Nowak bounds the mean squared error for yes/no questions, and lists a high-probability version
+and more than two answers as possible extensions. This works out both together. With probability at least 1 − δ,
 and L = ln(4/δ):
 
 > error ≤ √(L / 2m) + 1/√n + √(L / 2mn)
@@ -136,8 +142,10 @@ each and check whether the most common answer is right.
 - Two answers count as the same only if their text matches after removing case, punctuation and
   articles, so different wordings look like disagreement.
 - Entropy and repeated answers are already known to help detect hallucinations (Farquhar et al.,
-  2024). The aim here is to explain them with tail bounds, not to propose a new detector. The
-  bound above uses standard tools, and we have not checked whether it has been published.
+  2024). The aim here is to explain them with tail bounds, not to propose a new detector.
+- We searched the literature in December 2026 and did not find the self-consistency bound stated
+  elsewhere, but it is an exercise with standard tools, not a new method. For yes/no questions,
+  better estimators than observed frequencies are known (Tian et al., 2017; Vinayak et al., 2019).
 
 ## Learn more
 
@@ -171,6 +179,12 @@ uv venv && uv pip install -r pyproject.toml
 - D. A. Freedman, "On Tail Probabilities for Martingales", Annals of Probability, 1975.
 - R. Nowak, "Estimating the Self-Consistency of LLMs", 2025,
   [arXiv:2509.19489](https://arxiv.org/abs/2509.19489).
+- T. Radvand et al., "Zero-Shot Statistical Tests for LLM-Generated Text Detection using Finite
+  Sample Concentration Inequalities", 2025, [arXiv:2501.02406](https://arxiv.org/abs/2501.02406).
+- K. Tian, W. Kong and G. Valiant, "Learning Populations of Parameters", NeurIPS 2017,
+  [arXiv:1709.02707](https://arxiv.org/abs/1709.02707).
+- R. K. Vinayak et al., "Maximum Likelihood Estimation for Learning Populations of Parameters",
+  2019, [arXiv:1902.04553](https://arxiv.org/abs/1902.04553).
 - S. Farquhar et al., "Detecting hallucinations in large language models using semantic
   entropy", Nature, 2024.
 - M. Joshi et al., "TriviaQA", ACL 2017, [arXiv:1705.03551](https://arxiv.org/abs/1705.03551).
