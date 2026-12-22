@@ -25,10 +25,13 @@ pays a penalty of t/3.
 
 ![Bernstein is tighter when the variance is low or n is large](results/which_bound.png)
 
-## One example
+## The LLM setup
 
-Two AI models answer the same number of test questions, 100, each marked right (1) or
-wrong (0). How far can the measured accuracy be from the true one, at 95% confidence?
+Testing an LLM means averaging scores: ask *n* questions, score each answer between 0
+and 1, and report the mean. The inequalities say how far that mean can be from the
+model's true score.
+
+Here, two real models answer 100 questions each, marked right (1) or wrong (0). How far can the measured accuracy be from the true one, at 95% confidence?
 
 | Model | Variance | Hoeffding | Bernstein | Why |
 |---|---|---|---|---|
@@ -36,6 +39,52 @@ wrong (0). How far can the measured accuracy be from the true one, at 95% confid
 | Llama 3.1 8B (45% correct) | 0.247 | **±13.6 points** | ±14.8 | Almost a coin flip, so the worst case is nearly true |
 
 Try your own values: open [`docs/index.html`](docs/index.html) in a browser.
+
+## Two simple models of LLM scores
+
+The same setup, but simple enough to work out by hand. Suppose we score 10,000 answers
+in one of two ways:
+
+- **Quality rating:** a judge rates each answer from 0 to 1, and every rating is equally
+  likely (a uniform distribution).
+- **Rare failure:** each answer is harmful (1) with probability *q* = 0.01, otherwise
+  fine (0).
+
+At 95% confidence:
+
+| Score | True mean | Variance | Hoeffding | Bernstein |
+|---|---|---|---|---|
+| **Quality rating** (uniform) | 0.5 | 1/12 | ±0.0136 | **±0.0080** |
+| **Rare failure** (*q* = 0.01) | 0.01 | 0.0099 | ±0.0136 | **±0.0028** |
+
+Hoeffding gives both the same margin, because it sees only the range. For the rare
+failure that margin is larger than the failure rate itself, so it cannot tell a model that
+fails 1% of the time from one that never fails. Bernstein can.
+
+As *n* grows, the two cases differ in kind:
+
+- **Quality rating:** the variance is fixed, so Bernstein improves only the **constant**
+  (about 0.58 times Hoeffding's margin).
+- **Rare failure with *q* → 0:** the variance shrinks too, so Bernstein improves the
+  **rate**, and its margin divided by Hoeffding's goes to 0.
+
+<details>
+<summary><b>Derivation</b></summary>
+
+Let the values lie in [0, M], and allow a failure probability of 2/n². Solving each
+bound for *t*:
+
+- Hoeffding: t = M √(log n / n)
+- Bernstein: t ≤ 2σ √(log n / n) + (4/3) M log n / n
+
+**Quality rating, uniform on [0, M].** σ = M/√12, so 2σ ≈ 0.58 M. The second Bernstein term vanishes
+faster, so both margins are of order M √(log n / n), with different constants.
+
+**Rare failure.** P(X = M) = qₙ and P(X = 0) = 1 − qₙ, so σ² = M² qₙ(1 − qₙ) ≤ M² qₙ and
+
+> t_Bernstein / t_Hoeffding ≤ 2√qₙ + (4/3) √(log n / n) → 0 when qₙ → 0.
+
+</details>
 
 ## Beyond a fixed range: the tails decide
 
