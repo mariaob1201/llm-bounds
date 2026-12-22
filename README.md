@@ -74,7 +74,7 @@ uv venv && uv pip install -r pyproject.toml
 - Replies with no recognisable answer count as wrong. This matters mainly for
   Llama 2 7B (1,786 replies).
 
-## Sources
+## References
 
 - Data: Wang et al., "MMLU-Pro: A More Robust and Challenging Multi-Task Language
   Understanding Benchmark", NeurIPS 2024 Datasets and Benchmarks,
@@ -82,3 +82,5 @@ uv venv && uv pip install -r pyproject.toml
   [authors' repository](https://github.com/TIGER-AI-Lab/MMLU-Pro).
 - Empirical Bernstein: Maurer and Pontil, "Empirical Bernstein Bounds and Sample
   Variance Penalization", COLT 2009.
+
+Maria Oros, PhD
