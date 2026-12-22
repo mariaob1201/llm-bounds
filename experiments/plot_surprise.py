@@ -3,7 +3,7 @@
 An exponential tail is a straight line on the log scale. Uncertainty comes from
 resampling whole texts, because tokens within a text depend on each other.
 
-Usage: python plot_surprise.py [--data results/surprise]
+Usage: python experiments/plot_surprise.py [--data results/surprise]
 """
 import argparse
 from pathlib import Path
@@ -13,6 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+RESULTS = Path(__file__).resolve().parents[1] / "results"
 TITLES = {"news": "News articles", "reviews": "Movie reviews"}
 HUMAN, EXPECTED, OWN, INK, SOFT = "#f47230", "#257de0", "#00b894", "#191919", "#666666"
 WINDOWS = [(2, 6), (6, 10), (10, 14), (14, 18)]  # nats; where to estimate the decay rate
@@ -38,7 +39,7 @@ def rates(tail, t):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default="results/surprise")
+    parser.add_argument("--data", default=RESULTS / "surprise")
     args = parser.parse_args()
     out = Path(args.data)
     rng = np.random.default_rng(0)

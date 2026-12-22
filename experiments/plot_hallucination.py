@@ -1,8 +1,9 @@
 """Compare the surprise of right and wrong answers saved by hallucination_tails.py.
 
-Usage: python plot_hallucination.py
+Usage: python experiments/plot_hallucination.py
 """
 import csv
+from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -10,7 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 RIGHT, WRONG, INK, SOFT = "#257de0", "#f47230", "#191919", "#666666"
-FOLDER = "results/hallucination/"
+FOLDER = Path(__file__).resolve().parents[1] / "results/hallucination"
 BOOT = 1000
 
 
@@ -33,7 +34,7 @@ def show(label, function, n, rng, fmt="{:.3f}"):
 
 
 def main():
-    rows = list(csv.DictReader(open(FOLDER + "answers.csv")))
+    rows = list(csv.DictReader(open(FOLDER / "answers.csv")))
     rng = np.random.default_rng(0)
     col = {k: np.array([float(r[k]) for r in rows]) for k in
            ("correct", "tokens", "finished", "surprise", "entropy", "variance", "max_token_surprise", "first_token_entropy")}
@@ -95,7 +96,7 @@ def main():
         ax.tick_params(colors=SOFT, length=0)
         ax.xaxis.label.set_color(SOFT)
     fig.tight_layout()
-    fig.savefig(FOLDER + "tails.png", dpi=160)
+    fig.savefig(FOLDER / "tails.png", dpi=160)
 
 
 if __name__ == "__main__":

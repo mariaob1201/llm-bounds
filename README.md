@@ -86,11 +86,18 @@ of the 192 least surprising answers, 18% are still wrong, including the one abou
 
 ```bash
 uv venv && uv pip install -r pyproject.toml
-.venv/bin/python surprise_tails.py        # experiment 1, about 10 minutes on an Apple M4 Max
-.venv/bin/python plot_surprise.py
-.venv/bin/python hallucination_tails.py   # experiment 2, about 2 minutes
-.venv/bin/python plot_hallucination.py
+.venv/bin/python experiments/surprise_tails.py        # experiment 1, about 10 minutes on an Apple M4 Max
+.venv/bin/python experiments/plot_surprise.py
+.venv/bin/python experiments/hallucination_tails.py   # experiment 2, about 2 minutes
+.venv/bin/python experiments/plot_hallucination.py
 ```
+
+| Folder | Contents |
+|---|---|
+| `experiments/` | the hallucination experiments and their plots |
+| `warm_up/` | the Hoeffding and Bernstein bounds, and tests on real benchmarks |
+| `results/` | data and figures written by both |
+| `docs/` | the warm-up text and its interactive page |
 
 </details>
 

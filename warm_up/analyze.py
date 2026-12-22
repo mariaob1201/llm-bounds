@@ -4,8 +4,8 @@ We treat each full question set as the population, so its accuracy p is the know
 truth. We then imagine evaluating on only n questions, drawn at random WITH
 replacement (which makes them i.i.d., as the theorems require), many times over.
 
-Usage: python analyze.py                                                  (SST-2, ARC-Easy)
-       python analyze.py --scores results/mmlu_pro/scores.csv --by model   (MMLU-Pro)
+Usage: python warm_up/analyze.py                                                  (SST-2, ARC-Easy)
+       python warm_up/analyze.py --scores results/mmlu_pro/scores.csv --by model   (MMLU-Pro)
 """
 import argparse
 import csv
@@ -19,6 +19,7 @@ import numpy as np
 
 from bounds import bernstein, empirical_bernstein, hoeffding
 
+RESULTS = Path(__file__).resolve().parents[1] / "results"
 SIZES = [25, 50, 100, 200, 500, 1000, 2000, 5000]
 TRIALS = 100_000
 TITLES = {"sst2": "Movie sentiment (SST-2)", "arc_easy": "Science questions (ARC-Easy)"}
@@ -99,7 +100,7 @@ def plot(results, accuracy, delta, path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--scores", default="results/scores.csv")
+    parser.add_argument("--scores", default=RESULTS / "scores.csv")
     parser.add_argument("--by", choices=["task", "model"], default="task")
     parser.add_argument("--delta", type=float, default=0.05)
     args = parser.parse_args()

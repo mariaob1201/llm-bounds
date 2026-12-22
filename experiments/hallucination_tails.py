@@ -11,7 +11,7 @@ over its tokens until the end of the line (or MAX_NEW tokens):
 "Wrong" means that no accepted answer appears in the reply. This is a proxy for
 hallucination: a confident-looking false answer, in a setup where the model never declines.
 
-Usage: python hallucination_tails.py [--questions 4000]
+Usage: python experiments/hallucination_tails.py [--questions 4000]
 """
 import argparse
 import csv
@@ -24,6 +24,7 @@ import torch
 from datasets import load_dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+RESULTS = Path(__file__).resolve().parents[1] / "results"
 MAX_NEW = 20
 EXAMPLES = [
     ("What is the capital of France?", "Paris"),
@@ -91,7 +92,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     parser.add_argument("--questions", type=int, default=4000)
-    parser.add_argument("--out", default="results/hallucination/answers.csv")
+    parser.add_argument("--out", default=RESULTS / "hallucination/answers.csv")
     args = parser.parse_args()
 
     torch.manual_seed(0)

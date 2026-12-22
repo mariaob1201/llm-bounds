@@ -72,7 +72,7 @@ details{border-top:2px solid var(--red);padding:4px 0}summary{cursor:pointer;fon
 <p style="margin-top:16px">Data: <a href="https://arxiv.org/abs/2406.01574">MMLU-Pro paper</a>. Code: <a href="https://github.com/mariaob1201/llm-bounds">llm-bounds on GitHub</a>.</p></section>
 </main>
 <script>{
-// Formulas mirror bounds.py; delta = 0.05.
+// Formulas mirror warm_up/bounds.py; delta = 0.05.
 const L2=Math.log(2/.05),L4=Math.log(4/.05);
 const H=n=>Math.sqrt(L2/(2*n)),B=(n,v)=>{const a=L2/n;return a/3+Math.sqrt((a/3)**2+2*v*a)},
 E=(n,v)=>Math.sqrt(2*v*L4/n)+7*L4/(3*(n-1));

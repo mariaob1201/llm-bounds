@@ -138,14 +138,14 @@ Bernstein's is smaller when 2σ² + 2t/3 < 1/2, which is the rule above.
 
 ```bash
 uv venv && uv pip install -r pyproject.toml
-.venv/bin/python which_bound.py       # the picture above
-.venv/bin/python score_mmlu_pro.py    # downloads published model answers
-.venv/bin/python analyze.py --scores results/mmlu_pro/scores.csv --by model
+.venv/bin/python warm_up/which_bound.py       # the picture above
+.venv/bin/python warm_up/score_mmlu_pro.py    # downloads published model answers
+.venv/bin/python warm_up/analyze.py --scores results/mmlu_pro/scores.csv --by model
 ```
 
-`bounds.py` has the formulas. The last command tests the bounds by simulation on six
+`warm_up/bounds.py` has the formulas. The last command tests the bounds by simulation on six
 models ([results](../results/mmlu_pro/bounds.png)): they missed less than 1% of the time,
-and 5% is allowed. `score_llm.py` runs a small model locally on two other datasets.
+and 5% is allowed. `warm_up/score_llm.py` runs a small model locally on two other datasets.
 
 </details>
 

@@ -3,6 +3,8 @@
 On [0, 1], with t = Hoeffding's margin, Bernstein (known variance) is tighter
 exactly when  variance + t/3 < 1/4.
 """
+from pathlib import Path
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -10,6 +12,7 @@ import numpy as np
 
 from bounds import hoeffding
 
+OUT = Path(__file__).resolve().parents[1] / "results/which_bound.png"
 DELTA = 0.05
 EXAMPLES = [("Gemini 3.1 Pro\n91% correct", 0.081, "right"), ("Llama 3.1 8B\n45% correct", 0.247, "left")]
 
@@ -38,7 +41,7 @@ def main():
     ax.yaxis.label.set_color("#666666")
     ax.spines[:].set_visible(False)
     fig.tight_layout()
-    fig.savefig("results/which_bound.png", dpi=160)
+    fig.savefig(OUT, dpi=160)
 
 
 if __name__ == "__main__":

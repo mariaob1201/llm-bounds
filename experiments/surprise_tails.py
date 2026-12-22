@@ -9,7 +9,7 @@ Each human text is cut into a prompt and a continuation. We measure surprise on
 For "model" and "expected", P(surprise >= t) <= V exp(-t), with V tokens in the
 vocabulary. Nothing guarantees this for "human".
 
-Usage: python surprise_tails.py [--sources news reviews] [--passages 500]
+Usage: python experiments/surprise_tails.py [--sources news reviews] [--passages 500]
 """
 import argparse
 import time
@@ -20,6 +20,7 @@ import torch
 from datasets import load_dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+RESULTS = Path(__file__).resolve().parents[1] / "results"
 PROMPT, CONT = 64, 192  # tokens
 BIN, N_BINS = 0.25, 240  # surprise histogram: 0 to 60 nats
 SOURCES = {
@@ -77,7 +78,7 @@ def main():
     parser.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     parser.add_argument("--passages", type=int, default=500, help="texts per source")
     parser.add_argument("--sources", nargs="+", choices=SOURCES, default=list(SOURCES))
-    parser.add_argument("--out", default="results/surprise", help="folder; one file per source")
+    parser.add_argument("--out", default=RESULTS / "surprise", help="folder; one file per source")
     args = parser.parse_args()
 
     torch.manual_seed(0)

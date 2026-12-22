@@ -5,7 +5,7 @@ to be run: https://github.com/TIGER-AI-Lab/MMLU-Pro/tree/main/eval_results
 A reply with no recognisable answer counts as wrong (the authors' own script
 replaces it with a random guess, so their numbers can be slightly higher).
 
-Usage: python score_mmlu_pro.py
+Usage: python warm_up/score_mmlu_pro.py
 """
 import csv
 import io
@@ -26,7 +26,7 @@ MODELS = {
     "Llama 3.1 8B Instruct": "model_outputs_Meta-Llama-3_1-8B-Instruct_5shots.zip",
     "Llama 2 7B": "model_outputs_Llama-2-7b-hf_5shots.zip",
 }
-OUT = Path("results/mmlu_pro/scores.csv")
+OUT = Path(__file__).resolve().parents[1] / "results/mmlu_pro/scores.csv"
 
 
 def download(filename):

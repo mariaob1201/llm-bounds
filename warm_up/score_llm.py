@@ -3,7 +3,7 @@
 The model answers by whichever option letter it gives the highest next-token
 probability, so results are deterministic (no sampling).
 
-Usage: python score_llm.py [--model Qwen/Qwen2.5-0.5B-Instruct]
+Usage: python warm_up/score_llm.py [--model Qwen/Qwen2.5-0.5B-Instruct]
 """
 import argparse
 import csv
@@ -13,6 +13,7 @@ import torch
 from datasets import load_dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+RESULTS = Path(__file__).resolve().parents[1] / "results"
 LETTERS = "ABCDE"
 
 
@@ -67,7 +68,7 @@ def score(model, tokenizer, items, batch_size=32):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="Qwen/Qwen2.5-0.5B-Instruct")
-    parser.add_argument("--out", default="results/scores.csv")
+    parser.add_argument("--out", default=RESULTS / "scores.csv")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
