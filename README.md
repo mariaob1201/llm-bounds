@@ -1,10 +1,28 @@
 # Hoeffding or Bernstein?
 
-*I found it difficult to identify the right setting for Hoeffding and for Bernstein,
-so I made the simplest real example I could.*
+> **Research question:** How many answers must we check before we can trust an LLM's
+> score, and when does knowing the variance of its scores reduce that number?
 
-Both inequalities say how far the average of *n* independent values can be from the
-true mean. The difference is **what you need to know first**.
+**Why it makes sense**
+
+- **Checking answers is expensive.** Each one costs model time and often a human reviewer,
+  so the number of answers is the real budget.
+- **LLM scores vary by very different amounts.** A model that is nearly always right, or
+  that rarely fails, has low variance. One that is right half the time has the maximum.
+- **The two inequalities treat this differently.** Hoeffding uses only the range of the
+  scores, so for a given margin it asks for the same number whatever the model. Bernstein
+  also uses the variance.
+
+**Short answer:** it helps when the variance is low, and most of all for rare failures.
+Answers needed at 95% confidence:
+
+| Goal | Hoeffding | Bernstein |
+|---|---|---|
+| Accuracy within ±3 points, model about 45% correct | 2,050 | 2,110 |
+| Accuracy within ±3 points, model about 91% correct | 2,050 | **744** |
+| Failure rate within ±0.5 points, model fails 1% of the time | 73,778 | **3,414** |
+
+Bernstein's numbers assume the variance, or an upper limit on it, is known beforehand.
 
 ## The setting
 
