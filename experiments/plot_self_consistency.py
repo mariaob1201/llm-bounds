@@ -73,7 +73,7 @@ def main():
     for x, value in enumerate(share):
         if np.isfinite(value):
             left.text(x, 100 * value + 1.5, f"{value:.0%}", ha="center", color=INK, fontsize=10)
-    left.set_xticks(range(len(share)), [f"{'≤' if g == 0 else '>'}{edges[1 if g == 0 else g]:.0%}\nn={(group == g).sum()}"
+    left.set_xticks(range(len(share)), [f"{100 * edges[g]:.0f}–{100 * edges[g + 1]:.0f}%\nn={(group == g).sum()}"
                                         for g in range(len(edges) - 1)])
     left.set(ylim=(0, 108), xlabel="Share of answers that disagree with the most common one")
     left.set_title("Percentage of questions answered wrong", loc="left", fontsize=12, color=INK)
@@ -81,7 +81,7 @@ def main():
     means = [100 * error[k].mean() for k in SIZES]
     right.plot(SIZES, means, color=WRONG, lw=2.5, marker="o", ms=7)
     for k, value in zip(SIZES, means):
-        right.text(k, value + 3, f"{value:.0f}%", ha="center", color=INK, fontsize=10)
+        right.text(k, value - 8, f"{value:.0f}%", ha="center", color=INK, fontsize=10)
     right.set(ylim=(0, 100), xlim=(0, 21.5), xlabel="Answers per question (n)")
     right.set_xticks(SIZES)
     right.set_title("Estimated self-consistency error", loc="left", fontsize=12, color=INK)

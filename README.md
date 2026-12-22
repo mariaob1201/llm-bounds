@@ -3,21 +3,26 @@
 *Who wrote the James Bond novel Solo?* A small LLM answers **"Ian Fleming"** and gives that
 answer a 64% probability. The author is William Boyd.
 
-> **Research question:** Can the tail of an LLM's surprise reveal a hallucination, and
-> which concentration inequality is justified for studying it?
+> **Research question:** Can an LLM's own behaviour reveal a hallucination, and which
+> concentration inequality is justified for studying it?
 
-**Surprise** is −log p(token): the less likely the model thought a token was, the larger it is.
+We look at two signals:
+
+- **Surprise**, −log p(token): the less likely the model thought a token was, the larger it is.
+- **Self-consistency**: whether the model repeats the same answer when asked again.
 
 ## Findings
 
-1. **Freedman's inequality fits; Hoeffding's does not.** Surprise has an exponential tail
-   and no useful upper limit, and tokens depend on each other.
-2. **Tail bounds cannot detect hallucinations by themselves.** They hold for true and false
-   answers alike.
-3. **The signal is in what the model expected.** Wrong answers appear mostly where it was
-   already uncertain, and confident mistakes stay hidden.
+1. **Each signal has its own inequality.** Surprise has an exponential tail and dependent
+   tokens, so it needs Freedman's. Self-consistency is bounded and comes from independent
+   answers, so Hoeffding's and Bernstein's apply.
+2. **Tail bounds do not detect hallucinations by themselves.** They hold for true and false
+   answers alike. They tell us how far to trust a measurement.
+3. **The signal is the model's uncertainty.** Asking 20 times and counting disagreements
+   separates wrong answers from right ones better than entropy does.
+4. **Confident mistakes stay hidden** from both signals.
 
-## Theory
+## Theory 1: surprise
 
 **The tail is exponential.** Suppose the model samples its own text from a vocabulary of V
 tokens. At every step, the tokens with surprise of at least *t* are those with
@@ -44,6 +49,43 @@ Each term has mean zero given the previous tokens. That is what Freedman's inequ
 
 so wrong answers can only have a larger constant.
 
+## Theory 2: self-consistency
+
+Following Nowak (2025), ask question *x* several times. Its self-consistency error is the
+chance that an answer differs from the model's most likely one:
+
+> E(x) = 1 − max p(answer | x)
+
+Estimate it from *n* answers with the observed frequencies, and average over *m* questions.
+Nowak bounds the mean squared error for yes/no questions and suggests a high-probability
+version. Here is one for any number of possible answers. With probability at least 1 − δ,
+and L = ln(4/δ):
+
+> error ≤ √(L / 2m) + 1/√n + √(L / 2mn)
+
+- The first term is Hoeffding over questions. If the variance σ² of E(x) is known to be small,
+  Bernstein replaces it with √(2σ²L/m) + 2L/(3m).
+- The second is a **bias** that more questions cannot remove. The estimate converges to the
+  truth only if *m* and *n* both grow.
+
+<details>
+<summary><b>Proof</b></summary>
+
+Let Ê(x) be the estimate for one question, and split the error in three:
+
+1. **Questions.** The average of E(x₁), …, E(xₘ) is a mean of independent values in [0, 1].
+   Apply Hoeffding (or Bernstein) with probability δ/2.
+2. **Bias.** The largest frequency differs from the largest probability by at most the
+   Euclidean distance between the two vectors. Its expected value is at most
+   √( Σ p(1 − p) / n ) ≤ 1/√n.
+3. **Answers.** Given the questions, changing one of the *mn* answers changes the average by at
+   most 1/(mn). McDiarmid's inequality gives √(L / 2mn) with probability δ/2.
+
+Add the three parts. For yes/no questions, Nowak's sharper bias bound, 1/√(2πn), can replace
+1/√n when *n* is even.
+
+</details>
+
 ## Experiments
 
 **1. Is the tail exponential in practice?** We measure the surprise of Qwen2.5-0.5B on 1,000
@@ -67,14 +109,35 @@ How well does each part of the surprise separate wrong answers from right ones?
 The average excess over all answers is 0.01 (−0.13 to 0.15), as the martingale predicts. And
 of the 192 least surprising answers, 18% are still wrong, including the one about *Solo*.
 
+**3. Does the model contradict itself when it is wrong?** We ask 1,000 of the questions 20 times
+each and check whether the most common answer is right.
+
+![The more the answers disagree, the more often the most common one is wrong](results/self_consistency/disagreement.png)
+
+| Signal, on the same questions | Score | 95% interval |
+|---|---|---|
+| Entropy, averaged over the 20 answers | 0.81 | 0.78 to 0.85 |
+| Disagreement among 4 answers | 0.73 | 0.69 to 0.77 |
+| **Disagreement among 20 answers** | **0.87** | 0.85 to 0.90 |
+
+- **The bias is visible.** The estimated error grows from 46% with 2 answers per question to
+  80% with 20, so a few repeats make a model look more consistent than it is.
+- **The bound is safe but loose.** Here it gives ±28 points, of which 22 are the bias term.
+- **Consistent is not the same as correct.** In 41 questions at least 80% of the answers agree,
+  and 15% of those are still wrong. The capital of Belize is "Belize City" 18 times out of 20
+  (it is Belmopan).
+
 ## Limitations
 
 - This is one small model that is usually wrong. Larger models may behave differently.
 - "Wrong" means that no accepted answer appears in the reply. It stands in for hallucination,
   and a few labels will be mistaken.
 - The theory needs sampling at temperature 1. Chat assistants often use other settings.
-- Entropy is already known to help detect hallucinations (Farquhar et al., 2024). The aim here
-  is to explain it with tail bounds, not to propose a new detector.
+- Two answers count as the same only if their text matches after removing case, punctuation and
+  articles, so different wordings look like disagreement.
+- Entropy and repeated answers are already known to help detect hallucinations (Farquhar et al.,
+  2024). The aim here is to explain them with tail bounds, not to propose a new detector. The
+  bound above uses standard tools, and we have not checked whether it has been published.
 
 ## Learn more
 
@@ -90,6 +153,8 @@ uv venv && uv pip install -r pyproject.toml
 .venv/bin/python experiments/plot_surprise.py
 .venv/bin/python experiments/hallucination_tails.py   # experiment 2, about 2 minutes
 .venv/bin/python experiments/plot_hallucination.py
+.venv/bin/python experiments/self_consistency.py      # experiment 3, about 10 minutes
+.venv/bin/python experiments/plot_self_consistency.py
 ```
 
 | Folder | Contents |
@@ -104,6 +169,8 @@ uv venv && uv pip install -r pyproject.toml
 ## References
 
 - D. A. Freedman, "On Tail Probabilities for Martingales", Annals of Probability, 1975.
+- R. Nowak, "Estimating the Self-Consistency of LLMs", 2025,
+  [arXiv:2509.19489](https://arxiv.org/abs/2509.19489).
 - S. Farquhar et al., "Detecting hallucinations in large language models using semantic
   entropy", Nature, 2024.
 - M. Joshi et al., "TriviaQA", ACL 2017, [arXiv:1705.03551](https://arxiv.org/abs/1705.03551).
