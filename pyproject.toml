@@ -1,0 +1,6 @@
+[project]
+name = "llm-bounds"
+version = "0.1.0"
+description = "Concentration bounds (Hoeffding, Bernstein) for LLM evaluation"
+requires-python = ">=3.9"
+dependencies = ["numpy", "matplotlib", "torch", "transformers", "datasets"]
