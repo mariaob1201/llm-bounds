@@ -1,10 +1,33 @@
 # llm-bounds
 
-If you test an LLM on only *n* questions, how far can its measured accuracy be
-from its true accuracy? This project compares three concentration inequalities
-that answer that question, using real LLM results.
+**An AI scored 91% on a test. How much should you trust that number?**
 
-## The bounds
+This project uses real AI test scores to explain *concentration inequalities*:
+formulas that promise how far an average can be from the truth.
+
+**Start here:** open [`docs/index.html`](docs/index.html) in a browser. Choose an
+AI, move a slider for the number of questions, and watch 200 simulated test scores
+land inside or outside each promise. No maths background is needed.
+
+## The story in five steps
+
+1. **The problem.** Give the same AI a different set of questions and its score
+   changes. How far off can one score be?
+2. **Hoeffding, the cautious promise.** It knows only that each answer scores
+   between 0 and 1, so every AI gets the same margin: 2,050 questions for ±3 points.
+3. **Bernstein, the informed promise.** An AI that is nearly always right gives very
+   consistent results (low *variance*), so 744 questions are enough for the best one here.
+4. **The catch.** In real life you must estimate the variance from the same test.
+   That costs extra questions, and sometimes the simpler Hoeffding bound wins.
+5. **The takeaway.** More information gives a tighter promise, but only if that
+   information is cheap enough to get.
+
+**For everyday use:** if you only need an interval for a percentage correct, an exact
+binomial (Clopper–Pearson) interval is usually much tighter than all of these. The
+bounds here are more useful for other limited-range scores, such as ratings, partial
+credit, or the difference between two models.
+
+## The formulas
 
 Each answer is scored 1 (correct) or 0 (wrong). For *n* independent scores with
 true accuracy *p* and variance σ² = p(1 − p), each bound gives a margin *t* that
@@ -60,6 +83,7 @@ uv venv && uv pip install -r pyproject.toml
 | `bounds.py` | The three formulas |
 | `score_mmlu_pro.py` | Scores published MMLU-Pro answers |
 | `score_llm.py` | Runs a local LLM and scores its answers |
+| `docs/index.html` | Interactive explainer (no installation needed) |
 | `analyze.py` | Simulates small evaluations; writes `bounds.csv` and `bounds.png` |
 
 ## Method and limitations
