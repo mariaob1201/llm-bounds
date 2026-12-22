@@ -4,11 +4,13 @@ We treat each full question set as the population, so its accuracy p is the know
 truth. We then imagine evaluating on only n questions, drawn at random WITH
 replacement (which makes them i.i.d., as the theorems require), many times over.
 
-Usage: python analyze.py [--delta 0.05]
+Usage: python analyze.py                                                  (SST-2, ARC-Easy)
+       python analyze.py --scores results/mmlu_pro/scores.csv --by model   (MMLU-Pro)
 """
 import argparse
 import csv
 from collections import defaultdict
+from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -28,12 +30,19 @@ STYLE = {  # column -> (label, color)
 }
 
 
-def load_accuracy(path):
+def load_accuracy(path, by):
     scores = defaultdict(list)
     with open(path) as f:
         for row in csv.DictReader(f):
-            scores[row["task"]].append(int(row["correct"]))
+            scores[row[by]].append(int(row["correct"]))
     return {task: float(np.mean(s)) for task, s in scores.items()}
+
+
+def questions_needed(margin, delta, var):
+    """Smallest n whose margin is at most `margin` (empirical: plugging in the true variance)."""
+    n = np.arange(2, 100_000)
+    widths = (hoeffding(n, delta), bernstein(n, delta, var), empirical_bernstein(n, delta, var))
+    return [int(n[np.argmax(w <= margin)]) for w in widths]
 
 
 def simulate(p, n, delta, rng):
@@ -57,8 +66,13 @@ def simulate(p, n, delta, rng):
 
 
 def plot(results, accuracy, delta, path):
-    fig, axes = plt.subplots(1, len(results), figsize=(11, 4.8), sharey=True, squeeze=False)
-    for ax, (task, rows) in zip(axes[0], results.items()):
+    cols = min(3, len(results))
+    n_rows = -(-len(results) // cols)
+    fig, axes = plt.subplots(n_rows, cols, figsize=(max(11, 4.4 * cols), 0.8 + 4 * n_rows),
+                             sharey=True, squeeze=False)
+    for ax in axes.flat[len(results):]:
+        ax.set_visible(False)
+    for ax, (task, rows) in zip(axes.flat, results.items()):
         for key, (label, color) in STYLE.items():
             ax.plot([r["n"] for r in rows], [100 * r[key] for r in rows], color=color,
                     lw=2, marker="o", ms=5, ls="--" if key == "actual" else "-", label=label)
@@ -73,30 +87,33 @@ def plot(results, accuracy, delta, path):
         ax.xaxis.label.set_color("#666666")
         ax.set_title(f"{TITLES.get(task, task)}: {accuracy[task]:.1%} accuracy",
                      loc="left", fontsize=11, color="#191919")
-    axes[0, 0].set_ylabel("Margin of error (± percentage points)", color="#666666")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("Margin of error (± percentage points)", color="#666666")
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, labelcolor="#666666")
     fig.suptitle(f"How far can measured LLM accuracy be from the truth? ({1 - delta:.0%} confidence)",
                  x=0.01, ha="left", fontsize=13, color="#191919")
-    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.tight_layout(rect=(0, 0.33 / fig.get_figheight(), 1, 1))
     fig.savefig(path, dpi=160)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--scores", default="results/scores.csv")
+    parser.add_argument("--by", choices=["task", "model"], default="task")
     parser.add_argument("--delta", type=float, default=0.05)
     args = parser.parse_args()
 
     rng = np.random.default_rng(0)
-    accuracy = load_accuracy(args.scores)
+    accuracy = load_accuracy(args.scores, args.by)
+    out = Path(args.scores).parent
     results = {t: [simulate(p, n, args.delta, rng) for n in SIZES] for t, p in accuracy.items()}
 
-    with open("results/bounds.csv", "w", newline="") as f:
-        writer = csv.DictWriter(f, ["task", *next(iter(results.values()))[0]])
+    with open(out / "bounds.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, [args.by, *next(iter(results.values()))[0]])
         writer.writeheader()
         for task, rows in results.items():
-            writer.writerows({"task": task, **r} for r in rows)
+            writer.writerows({args.by: task, **r} for r in rows)
 
     for task, rows in results.items():
         p = accuracy[task]
@@ -107,7 +124,11 @@ def main():
             print(f"{r['n']:>5} {100 * r['actual']:7.2f} {100 * r['hoeffding']:7.2f} "
                   f"{100 * r['bernstein']:7.2f} {100 * r['emp_bernstein']:8.2f}   "
                   f"{r['miss_hoeffding']:.3%} / {r['miss_bernstein']:.3%} / {r['miss_emp_bernstein']:.3%}")
-    plot(results, accuracy, args.delta, "results/bounds.png")
+
+    print("\nquestions needed for a margin of 3 points: Hoeffding / Bernstein / empirical Bernstein")
+    for task, p in accuracy.items():
+        print(f"{task}: " + " / ".join(map(str, questions_needed(0.03, args.delta, p * (1 - p)))))
+    plot(results, accuracy, args.delta, out / "bounds.png")
 
 
 if __name__ == "__main__":
