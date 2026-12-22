@@ -1,171 +1,105 @@
-# Hoeffding or Bernstein?
+# Hallucination through tail bounds
 
-> **Research question:** How many answers must we check before we can trust an LLM's
-> score, and when does knowing the variance of its scores reduce that number?
+*Who wrote the James Bond novel Solo?* A small LLM answers **"Ian Fleming"** and gives that
+answer a 64% probability. The author is William Boyd.
 
-**Why it makes sense**
+> **Research question:** Can the tail of an LLM's surprise reveal a hallucination, and
+> which concentration inequality is justified for studying it?
 
-- **Checking answers is expensive.** Each one costs model time and often a human reviewer,
-  so the number of answers is the real budget.
-- **LLM scores vary by very different amounts.** A model that is nearly always right, or
-  that rarely fails, has low variance. One that is right half the time has the maximum.
-- **The two inequalities treat this differently.** Hoeffding uses only the range of the
-  scores, so for a given margin it asks for the same number whatever the model. Bernstein
-  also uses the variance.
+**Surprise** is −log p(token): the less likely the model thought a token was, the larger it is.
 
-**Short answer:** it helps when the variance is low, and most of all for rare failures.
-Answers needed at 95% confidence:
+## Findings
 
-| Goal | Hoeffding | Bernstein |
+1. **Freedman's inequality fits; Hoeffding's does not.** Surprise has an exponential tail
+   and no useful upper limit, and tokens depend on each other.
+2. **Tail bounds cannot detect hallucinations by themselves.** They hold for true and false
+   answers alike.
+3. **The signal is in what the model expected.** Wrong answers appear mostly where it was
+   already uncertain, and confident mistakes stay hidden.
+
+## Theory
+
+**The tail is exponential.** Suppose the model samples its own text from a vocabulary of V
+tokens. At every step, the tokens with surprise of at least *t* are those with
+p ≤ e^(−t), and there are at most V of them:
+
+> P(surprise ≥ t) ≤ V · e^(−t)
+
+**The excess is a martingale.** At each step, the surprise the model expects is its entropy
+H. Over a whole answer, let
+
+> excess = Σ (surprise − H)
+
+Each term has mean zero given the previous tokens. That is what Freedman's inequality needs:
+
+| Inequality | Assumes | LLM surprise |
 |---|---|---|
-| Accuracy within ±3 points, model about 45% correct | 2,050 | 2,110 |
-| Accuracy within ±3 points, model about 91% correct | 2,050 | **744** |
-| Failure rate within ±0.5 points, model fails 1% of the time | 73,778 | **3,414** |
+| Hoeffding | independent, fixed range | neither holds |
+| Bernstein | independent, exponential tail | only the tail holds |
+| **Freedman** | martingale, exponential tail | **both hold** |
 
-Bernstein's numbers assume the variance, or an upper limit on it, is known beforehand.
+**Hallucinating does not change the type of tail.** If a share π of answers is wrong, then
 
-## The setting
+> P(excess ≥ t | wrong) ≤ P(excess ≥ t) / π
 
-| What you know about each value | Use |
-|---|---|
-| Only its range | **Hoeffding** |
-| Its range, and that its variance σ² is small (an upper limit is enough) | **Bernstein** |
-| Its range, and you have plenty of data to estimate the variance | **Empirical Bernstein** |
+so wrong answers can only have a larger constant.
 
-## The rule
+## Experiments
 
-For values in [0, 1], let *t* be Hoeffding's margin. Bernstein is tighter exactly when
+**1. Is the tail exponential in practice?** We measure the surprise of Qwen2.5-0.5B on 1,000
+news articles and movie reviews. The proof covers only the model's own text, yet human text
+also stays under the limit and shows no sign of a heavy tail.
 
-> **σ² + t/3 < 1/4**
+![Share of tokens with surprise above t, for human text and the model's own text](results/surprise/tails.png)
 
-Hoeffding always assumes the worst variance, 1/4. Bernstein uses the real one, but
-pays a penalty of t/3.
+**2. Do wrong answers look different?** The same model answers 4,000 trivia questions from
+memory. It gets 86.5% of them wrong.
 
-![Bernstein is tighter when the variance is low or n is large](results/which_bound.png)
+![Wrong answers are more surprising, but some unsurprised answers are also wrong](results/hallucination/tails.png)
 
-## The LLM setup
+How well does each part of the surprise separate wrong answers from right ones?
 
-Testing an LLM means averaging scores: ask *n* questions, score each answer between 0
-and 1, and report the mean. The inequalities say how far that mean can be from the
-model's true score.
-
-Here, two real models answer 100 questions each, marked right (1) or wrong (0). How far can the measured accuracy be from the true one, at 95% confidence?
-
-| Model | Variance | Hoeffding | Bernstein | Why |
-|---|---|---|---|---|
-| Gemini 3.1 Pro (91% correct) | 0.081 | ±13.6 points | **±9.0** | Consistent, so knowing the variance helps |
-| Llama 3.1 8B (45% correct) | 0.247 | **±13.6 points** | ±14.8 | Almost a coin flip, so the worst case is nearly true |
-
-Try your own values: open [`docs/index.html`](docs/index.html) in a browser.
-
-## Two simple models of LLM scores
-
-The same setup, but simple enough to work out by hand. Suppose we score 10,000 answers
-in one of two ways:
-
-- **Quality rating:** a judge rates each answer from 0 to 1, and every rating is equally
-  likely (a uniform distribution).
-- **Rare failure:** each answer is harmful (1) with probability *q* = 0.01, otherwise
-  fine (0).
-
-At 95% confidence:
-
-| Score | True mean | Variance | Hoeffding | Bernstein |
-|---|---|---|---|---|
-| **Quality rating** (uniform) | 0.5 | 1/12 | ±0.0136 | **±0.0080** |
-| **Rare failure** (*q* = 0.01) | 0.01 | 0.0099 | ±0.0136 | **±0.0028** |
-
-Hoeffding gives both the same margin, because it sees only the range. For the rare
-failure that margin is larger than the failure rate itself, so it cannot tell a model that
-fails 1% of the time from one that never fails. Bernstein can.
-
-As *n* grows, the two cases differ in kind:
-
-- **Quality rating:** the variance is fixed, so Bernstein improves only the **constant**
-  (about 0.58 times Hoeffding's margin).
-- **Rare failure with *q* → 0:** the variance shrinks too, so Bernstein improves the
-  **rate**, and its margin divided by Hoeffding's goes to 0.
-
-<details>
-<summary><b>Derivation</b></summary>
-
-Let the values lie in [0, M], and allow a failure probability of 2/n². Solving each
-bound for *t*:
-
-- Hoeffding: t = M √(log n / n)
-- Bernstein: t ≤ 2σ √(log n / n) + (4/3) M log n / n
-
-**Quality rating, uniform on [0, M].** σ = M/√12, so 2σ ≈ 0.58 M. The second Bernstein term vanishes
-faster, so both margins are of order M √(log n / n), with different constants.
-
-**Rare failure.** P(X = M) = qₙ and P(X = 0) = 1 − qₙ, so σ² = M² qₙ(1 − qₙ) ≤ M² qₙ and
-
-> t_Bernstein / t_Hoeffding ≤ 2√qₙ + (4/3) √(log n / n) → 0 when qₙ → 0.
-
-</details>
-
-## Beyond a fixed range: the tails decide
-
-| Tails | Examples | Tool |
+| Part | Score (0.5 = useless, 1 = perfect) | 95% interval |
 |---|---|---|
-| Bounded | right/wrong answers, ratings | Hoeffding or Bernstein |
-| Sub-Gaussian: fall at least as fast as e^(−t²) | normal | Hoeffding type |
-| Sub-exponential: fall at least as fast as e^(−t) | exponential, chi-square, Poisson | Bernstein type |
-| Heavy | Pareto, log-normal | neither (for example, median of means) |
+| Excess: what the inequalities control | 0.58 | 0.56 to 0.60 |
+| **Expected: the entropy** | **0.87** | 0.86 to 0.89 |
 
-Each of the first three families contains the one above it.
+The average excess over all answers is 0.01 (−0.13 to 0.15), as the martingale predicts. And
+of the 192 least surprising answers, 18% are still wrong, including the one about *Solo*.
 
-<details>
-<summary><b>Formulas, and where the rule comes from</b></summary>
+## Limitations
 
-With probability at least 1 − δ, the average is within *t* of the mean:
+- This is one small model that is usually wrong. Larger models may behave differently.
+- "Wrong" means that no accepted answer appears in the reply. It stands in for hallucination,
+  and a few labels will be mistaken.
+- The theory needs sampling at temperature 1. Chat assistants often use other settings.
+- Entropy is already known to help detect hallucinations (Farquhar et al., 2024). The aim here
+  is to explain it with tail bounds, not to propose a new detector.
 
-| Bound | Margin *t* |
-|---|---|
-| Hoeffding | √( ln(2/δ) / 2n ) |
-| Bernstein | a/3 + √( (a/3)² + 2σ²a ), with a = ln(2/δ)/n |
-| Empirical Bernstein | √( 2V ln(4/δ) / n ) + 7 ln(4/δ) / (3(n − 1)), with V the sample variance |
+## Learn more
 
-As probabilities, Hoeffding is 2 exp(−2nt²) and Bernstein is 2 exp(−nt² / (2σ² + 2t/3)).
-Bernstein's is smaller when 2σ² + 2t/3 < 1/2, which is the rule above.
-
-</details>
+- **[Warm-up: Hoeffding or Bernstein?](docs/warm-up.md)** When to use each one, with two
+  simple models: uniform and rare event.
 
 <details>
 <summary><b>Run the code</b></summary>
 
 ```bash
 uv venv && uv pip install -r pyproject.toml
-.venv/bin/python which_bound.py       # the picture above
-.venv/bin/python score_mmlu_pro.py    # downloads published model answers
-.venv/bin/python analyze.py --scores results/mmlu_pro/scores.csv --by model
+.venv/bin/python surprise_tails.py        # experiment 1, about 10 minutes on an Apple M4 Max
+.venv/bin/python plot_surprise.py
+.venv/bin/python hallucination_tails.py   # experiment 2, about 2 minutes
+.venv/bin/python plot_hallucination.py
 ```
-
-`bounds.py` has the formulas. The last command tests the bounds by simulation on six
-models ([results](results/mmlu_pro/bounds.png)): they missed less than 1% of the time,
-and 5% is allowed. `score_llm.py` runs a small model locally on two other datasets.
-
-</details>
-
-<details>
-<summary><b>Limitations</b></summary>
-
-- The values must be independent. Related test questions break this.
-- For a plain percentage correct, an exact binomial (Clopper–Pearson) interval is usually
-  much tighter. Accuracy is used here because it is the simplest example.
-- The models' accuracies on about 12,000 MMLU-Pro questions are treated as the truth.
-  Questions that have since changed are left out, and replies with no recognisable answer
-  count as wrong.
 
 </details>
 
 ## References
 
-- Data: Wang et al., "MMLU-Pro: A More Robust and Challenging Multi-Task Language
-  Understanding Benchmark", NeurIPS 2024 Datasets and Benchmarks,
-  [arXiv:2406.01574](https://arxiv.org/abs/2406.01574). Model answers come from the
-  [authors' repository](https://github.com/TIGER-AI-Lab/MMLU-Pro).
-- Empirical Bernstein: Maurer and Pontil, "Empirical Bernstein Bounds and Sample
-  Variance Penalization", COLT 2009.
+- D. A. Freedman, "On Tail Probabilities for Martingales", Annals of Probability, 1975.
+- S. Farquhar et al., "Detecting hallucinations in large language models using semantic
+  entropy", Nature, 2024.
+- M. Joshi et al., "TriviaQA", ACL 2017, [arXiv:1705.03551](https://arxiv.org/abs/1705.03551).
+- Texts: CNN/DailyMail and IMDB. Model: Qwen2.5-0.5B.
 
 Maria Oros, PhD
